@@ -1,3 +1,4 @@
+import plotly.express as px
 import streamlit as st
 import pandas as pd
 from datetime import datetime
@@ -24,11 +25,74 @@ if submit:
     new_data.to_csv(FILE, mode='a', header=False, index=False)
     st.success("Données enregistrées !")
 
-st.subheader("Analyse")
+st.subheader(" Analyse avancée des données")
 
 try:
     data = pd.read_csv(FILE)
-    st.dataframe(data)
-    st.bar_chart(data.groupby("Produit")["Prix"].mean())
+
+    if len(data) > 0:
+
+        #  FILTRES
+        st.sidebar.header("Filtres")
+
+        quartier_filtre = st.sidebar.multiselect(
+            "Choisir quartier",
+            options=data["Quartier"].unique(),
+            default=data["Quartier"].unique()
+        )
+
+        produit_filtre = st.sidebar.multiselect(
+            "Choisir produit",
+            options=data["Produit"].unique(),
+            default=data["Produit"].unique()
+        )
+
+        filtered_data = data[
+            (data["Quartier"].isin(quartier_filtre)) &
+            (data["Produit"].isin(produit_filtre))
+        ]
+
+        filtered_data = filtered_data.copy()
+
+        st.write("### Données filtrées")
+        st.dataframe(filtered_data)
+
+        #  Graphique 1 : Barres
+        fig1 = px.bar(
+            filtered_data.groupby("Produit")["Prix"].mean().reset_index(),
+            x="Produit", y="Prix",
+            title="Prix moyen par produit"
+        )
+        st.plotly_chart(fig1)
+
+        #  Graphique 2 : Évolution
+        filtered_data["Date"] = pd.to_datetime(filtered_data["Date"])
+
+        fig2 = px.line(
+            filtered_data,
+            x="Date", y="Prix", color="Produit",
+            title="Évolution des prix"
+        )
+        st.plotly_chart(fig2)
+
+        #  Graphique 3 : Camembert
+        fig3 = px.pie(
+            filtered_data,
+            names="Produit",
+            title="Répartition des produits"
+        )
+        st.plotly_chart(fig3)
+
+        #  Graphique 4 : Boxplot
+        fig4 = px.box(
+            filtered_data,
+            x="Produit", y="Prix",
+            title="Distribution des prix"
+        )
+        st.plotly_chart(fig4)
+
+    else:
+        st.info("Pas encore de données")
+
 except:
-    st.write("Pas encore de données")
+    st.warning("Erreur de lecture des données")
